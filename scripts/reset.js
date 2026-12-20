@@ -1,24 +1,23 @@
-const { pool, initDb } = require('../src/db/database');
+const { pool, adminPool, initDb, withForeignKeyChecksDisabled } = require('../src/shared/database/database');
 
-console.log('🔄 Resetting XenoBiz PostgreSQL Database...');
+console.log('🔄 Resetting XenoBiz MySQL database...');
 
 async function reset() {
   try {
-    await pool.query(`
-      DROP TABLE IF EXISTS payments CASCADE;
-      DROP TABLE IF EXISTS subscriptions CASCADE;
-      DROP TABLE IF EXISTS plans CASCADE;
-      DROP TABLE IF EXISTS shops CASCADE;
-      DROP TABLE IF EXISTS admins CASCADE;
-    `);
+    await withForeignKeyChecksDisabled(pool, async (connection) => {
+      for (const table of ['payments', 'subscriptions', 'plans', 'shops']) {
+        await connection.query(`DROP TABLE IF EXISTS \`${table}\``);
+      }
+    });
+    await adminPool.query('DROP TABLE IF EXISTS admins');
 
-    console.log('✅ PostgreSQL tables dropped successfully!');
+    console.log('✅ MySQL tables dropped successfully!');
 
     // Re-create schema from schema.sql
     await initDb();
-    console.log('✅ Fresh PostgreSQL schema created!');
+    console.log('✅ Fresh MySQL schema created!');
   } catch (err) {
-    console.error('❌ PostgreSQL database reset failed:', err);
+    console.error('❌ MySQL database reset failed:', err);
     process.exit(1);
   }
 }

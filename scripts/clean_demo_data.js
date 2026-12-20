@@ -1,10 +1,10 @@
-const { pool } = require('../src/db/database');
+const { pool, truncateTables } = require('../src/shared/database/database');
 
 async function cleanDemoData() {
   try {
-    console.log('🧹 Cleaning demo data from PostgreSQL database...');
-    
-    await pool.query('TRUNCATE TABLE payments, subscriptions, shops CASCADE;');
+    console.log('🧹 Cleaning demo data from MySQL database...');
+
+    await truncateTables(pool, ['payments', 'subscriptions', 'shops']);
 
     console.log('✅ Demo shops, subscriptions, and payments successfully removed!');
 

@@ -393,7 +393,7 @@ function openCreateShopModal() {
       </div>
       <div class="form-group">
         <label class="form-label">Initial Password *</label>
-        <input type="password" id="m-password" class="form-control" style="padding-left: 14px;" value="Demo@12345" required />
+        <input type="password" id="m-password" class="form-control" style="padding-left: 14px;" required />
       </div>
       <button type="submit" class="btn-primary">CREATE SHOP ACCOUNT</button>
     </form>

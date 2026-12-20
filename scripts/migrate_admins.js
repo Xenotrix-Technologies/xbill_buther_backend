@@ -1,11 +1,12 @@
 const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const env = require('../src/config/env');
-const { pool, initDb } = require('../src/db/database');
-const adminRepository = require('../src/repositories/admin_repository');
+const { pool, initDb } = require('../src/shared/database/database');
+const adminRepository = require('../src/modules/admin/repositories/admin_repository');
 
 async function migrateAdmins() {
   console.log('🔄 Starting Admin Database Migration...');
+  env.validateEnv();
   await initDb();
 
   // 1. Check for legacy admin records in the shops table
@@ -23,7 +24,7 @@ async function migrateAdmins() {
     let passwordHash = legacy.password_hash;
     // Ensure password is bcrypt hashed
     if (!passwordHash || !passwordHash.startsWith('$2a$')) {
-      const plainPassword = passwordHash || env.ADMIN_INITIAL_PASSWORD || 'admin';
+      const plainPassword = passwordHash || env.ADMIN_INITIAL_PASSWORD;
       const salt = await bcrypt.genSalt(10);
       passwordHash = await bcrypt.hash(plainPassword, salt);
     }
@@ -53,8 +54,8 @@ async function migrateAdmins() {
   const allAdmins = await adminRepository.findAll();
   if (allAdmins.length === 0) {
     console.log('No admin accounts found. Creating default system admin account...');
-    const defaultEmail = env.ADMIN_INITIAL_EMAIL || 'admin@xenobiz.local';
-    const defaultPassword = env.ADMIN_INITIAL_PASSWORD || 'admin';
+    const defaultEmail = env.ADMIN_INITIAL_EMAIL;
+    const defaultPassword = env.ADMIN_INITIAL_PASSWORD;
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(defaultPassword, salt);
 
@@ -62,12 +63,12 @@ async function migrateAdmins() {
       id: `admin_${uuidv4().substring(0, 8)}`,
       name: 'System Administrator',
       email: defaultEmail,
-      loginId: 'admin',
+      loginId: env.ADMIN_INITIAL_LOGIN_ID,
       passwordHash,
       status: 'active',
       role: 'ADMIN',
     });
-    console.log(`✅ Default admin account created: ${defaultEmail} / login_id: admin`);
+    console.log(`✅ Default admin account created: ${defaultEmail}`);
   }
 
   console.log('==================================================');

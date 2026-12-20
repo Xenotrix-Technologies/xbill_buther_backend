@@ -1,8 +1,10 @@
-const { initDb } = require('../src/db/database');
+const { initDb } = require('../src/shared/database/database');
+const env = require('../src/config/env');
 
 async function run() {
   console.log('Running database migrations...');
   try {
+    env.validateEnv();
     await initDb();
     console.log('✅ Database schema migration completed successfully!');
     

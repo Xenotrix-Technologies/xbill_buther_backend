@@ -1,27 +1,25 @@
 const bcrypt = require('bcryptjs');
 const env = require('../src/config/env');
-const { pool, adminQuery, initDb } = require('../src/db/database');
-const adminRepository = require('../src/repositories/admin_repository');
-const shopRepository = require('../src/repositories/shop_repository');
-const planRepository = require('../src/repositories/plan_repository');
-const subscriptionRepository = require('../src/repositories/subscription_repository');
-const billingPaymentRepository = require('../src/repositories/billing_payment_repository');
+const { pool, adminPool, adminQuery, initDb, truncateTables } = require('../src/shared/database/database');
+const adminRepository = require('../src/modules/admin/repositories/admin_repository');
+const shopRepository = require('../src/modules/shops/repositories/shop_repository');
+const planRepository = require('../src/modules/plans/repositories/plan_repository');
+const subscriptionRepository = require('../src/modules/subscriptions/repositories/subscription_repository');
+const billingPaymentRepository = require('../src/modules/payments/repositories/billing_payment_repository');
 
-console.log('🌱 Seeding XenoBiz PostgreSQL database...');
+console.log('🌱 Seeding XenoBiz MySQL database...');
 
 async function seed() {
+  env.validateEnv();
+  env.validateSeedEnv();
   await initDb();
 
   // Clear existing records safely
-  await pool.query(`
-    TRUNCATE TABLE payments, subscriptions, plans, shops CASCADE;
-  `);
-  await adminQuery(`
-    TRUNCATE TABLE admins CASCADE;
-  `);
+  await truncateTables(pool, ['payments', 'subscriptions', 'plans', 'shops']);
+  await adminQuery('TRUNCATE TABLE admins');
 
-  const passwordHash = await bcrypt.hash('Demo@12345', 10);
-  const initialAdminPass = env.ADMIN_INITIAL_PASSWORD || 'admin';
+  const passwordHash = await bcrypt.hash(env.SEED_DEMO_PASSWORD, 10);
+  const initialAdminPass = env.ADMIN_INITIAL_PASSWORD;
   const adminHash = await bcrypt.hash(initialAdminPass, 10);
 
   // 1. Seed Subscription Plans
@@ -75,8 +73,8 @@ async function seed() {
   const adminAccount = await adminRepository.create({
     id: 'admin_sys_master',
     name: 'System Administrator',
-    email: env.ADMIN_INITIAL_EMAIL || 'admin@xenobiz.local',
-    loginId: 'admin',
+    email: env.ADMIN_INITIAL_EMAIL,
+    loginId: env.ADMIN_INITIAL_LOGIN_ID,
     passwordHash: adminHash,
     role: 'ADMIN',
     status: 'active',
@@ -88,7 +86,7 @@ async function seed() {
     id: 'shop_novatech',
     shopName: 'NovaTech Electronics',
     ownerName: 'Rahul Sharma',
-    email: 'demo@xenobiz.local',
+    email: env.DEMO_SHOP_EMAIL,
     phone: '+91 98470 11223',
     address: 'Suite 402, Tech Park, MG Road',
     city: 'Kochi',
@@ -285,8 +283,8 @@ async function seed() {
   console.log('✅ Created Active Subscriptions & Billing Payment History');
 
   // 5. Seed Additional Admin Roles
-  const supportHash = await bcrypt.hash('support123', 10);
-  const readOnlyHash = await bcrypt.hash('readonly123', 10);
+  const supportHash = await bcrypt.hash(env.SEED_SUPPORT_PASSWORD, 10);
+  const readOnlyHash = await bcrypt.hash(env.SEED_READONLY_PASSWORD, 10);
 
   await adminRepository.create({
     id: 'admin_support_01',
@@ -309,7 +307,7 @@ async function seed() {
   });
 
   // 6. Seed Customers
-  const customerRepository = require('../src/repositories/customer_repository');
+  const customerRepository = require('../src/modules/shops/repositories/customer_repository');
   await customerRepository.create({
     id: 'cust_01',
     shopId: shop1.id,
@@ -369,7 +367,7 @@ async function seed() {
   console.log('✅ Created Demo Customers');
 
   // 7. Seed App Configuration
-  const configRepository = require('../src/repositories/config_repository');
+  const configRepository = require('../src/modules/admin/repositories/config_repository');
   await configRepository.upsert({
     id: 'cfg_gen_app',
     category: 'general',
@@ -409,7 +407,7 @@ async function seed() {
   console.log('✅ Created Default App Configurations');
 
   // 8. Seed Feature Flags
-  const featureFlagRepository = require('../src/repositories/feature_flag_repository');
+  const featureFlagRepository = require('../src/modules/features/repositories/feature_flag_repository');
   await featureFlagRepository.upsert({
     id: 'flag_sync',
     key: 'online_sync',
@@ -446,7 +444,7 @@ async function seed() {
   console.log('✅ Created Platform Feature Flags');
 
   // 9. Seed Initial Audit Logs
-  const auditLogRepository = require('../src/repositories/audit_log_repository');
+  const auditLogRepository = require('../src/modules/admin/repositories/audit_log_repository');
   await auditLogRepository.create({
     id: 'log_seed_01',
     adminId: 'admin_sys_master',
@@ -472,13 +470,7 @@ async function seed() {
 
   console.log('✅ Seeding completed successfully!');
   console.log('--------------------------------------------------');
-  console.log('Development Credentials Ready:');
-  console.log('1) Shop 1 (Electronics): demo@xenobiz.local / Demo@12345');
-  console.log('2) Shop 2 (Grocery):     greenleaf@xenobiz.local / Demo@12345');
-  console.log('3) Shop 3 (Furniture):   urbancraft@xenobiz.local / Demo@12345');
-  console.log('4) Super Admin:          admin@xenobiz.local / admin');
-  console.log('5) Support Admin:        support@xenobiz.local / support123');
-  console.log('6) Read Only Admin:      auditor@xenobiz.local / readonly123');
+  console.log('Seed credentials are defined by the environment configuration.');
   console.log('--------------------------------------------------');
 }
 

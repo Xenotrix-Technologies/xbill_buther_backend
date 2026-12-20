@@ -1,4 +1,6 @@
 const http = require('http');
+const env = require('../src/config/env');
+const apiUrl = new URL(env.API_BASE_URL);
 
 console.log('🧪 Running XenoBiz Shop & Subscription Backend API Sanity Tests...');
 
@@ -8,8 +10,8 @@ function makeRequest(path, method = 'GET', body = null, token = null) {
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
     const options = {
-      hostname: '127.0.0.1',
-      port: process.env.PORT || 3000,
+      hostname: apiUrl.hostname,
+      port: apiUrl.port || 80,
       path: `/api/v1${path}`,
       method,
       headers,
@@ -39,14 +41,17 @@ function makeRequest(path, method = 'GET', body = null, token = null) {
 
 async function runTests() {
   try {
+    env.validateEnv();
+    env.validateSeedEnv();
+
     // 1. Health check
     const health = await makeRequest('/health');
     console.log('1. Health Check:', health.status === 200 ? '✅ PASSED' : '❌ FAILED', health.body);
 
     // 2. Login as NovaTech Owner
     const loginRes = await makeRequest('/auth/login', 'POST', {
-      identifier: 'demo@xenobiz.local',
-      password: 'Demo@12345',
+      identifier: env.DEMO_SHOP_EMAIL,
+      password: env.SEED_DEMO_PASSWORD,
     });
 
     console.log('2. Shop Account Login:', loginRes.status === 200 && loginRes.body.success ? '✅ PASSED' : '❌ FAILED');

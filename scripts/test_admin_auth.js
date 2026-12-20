@@ -1,5 +1,7 @@
 const http = require('http');
-const { pool, adminQuery } = require('../src/db/database');
+const env = require('../src/config/env');
+const apiUrl = new URL(env.API_BASE_URL);
+const { pool, adminQuery } = require('../src/shared/database/database');
 
 console.log('🧪 Running Dedicated Admin Authentication Verification Suite...');
 console.log('==================================================');
@@ -10,8 +12,8 @@ function makeRequest(path, method = 'GET', body = null, token = null) {
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
     const options = {
-      hostname: '127.0.0.1',
-      port: process.env.PORT || 3000,
+      hostname: apiUrl.hostname,
+      port: apiUrl.port || 80,
       path: `/api/v1${path}`,
       method,
       headers,
@@ -54,8 +56,14 @@ async function runTests() {
   }
 
   try {
-    // 1. Verify Password Hash & Database Isolation in PostgreSQL
-    const adminRows = await adminQuery("SELECT * FROM admins WHERE login_id = 'admin' OR email = 'admin@xenobiz.local';");
+    env.validateEnv();
+    env.validateSeedEnv();
+
+    // 1. Verify Password Hash & Database Isolation in MySQL
+    const adminRows = await adminQuery(
+      'SELECT * FROM admins WHERE login_id = $1 OR email = $2',
+      [env.ADMIN_INITIAL_LOGIN_ID, env.ADMIN_INITIAL_EMAIL],
+    );
     const adminRecord = adminRows.rows[0];
 
     assert(!!adminRecord, 'Admin record exists in dedicated admins table');
@@ -78,8 +86,8 @@ async function runTests() {
 
     // 2. Admin Login with Valid Credentials via /admin/login
     const validLogin = await makeRequest('/admin/login', 'POST', {
-      identifier: 'admin',
-      password: 'admin',
+      identifier: env.ADMIN_INITIAL_LOGIN_ID,
+      password: env.ADMIN_INITIAL_PASSWORD,
     });
 
     assert(
@@ -91,7 +99,7 @@ async function runTests() {
 
     // 3. Admin Login with Invalid Password
     const invalidPasswordLogin = await makeRequest('/admin/login', 'POST', {
-      identifier: 'admin',
+      identifier: env.ADMIN_INITIAL_LOGIN_ID,
       password: 'wrong_password_123',
     });
 
@@ -103,7 +111,7 @@ async function runTests() {
     // 4. Admin Login with Unknown Username / Email
     const unknownAdminLogin = await makeRequest('/admin/login', 'POST', {
       identifier: 'nonexistent_admin@xenobiz.local',
-      password: 'admin',
+      password: env.ADMIN_INITIAL_PASSWORD,
     });
 
     assert(
@@ -126,8 +134,8 @@ async function runTests() {
 
     // 6. Shop Account Login Sanity Check
     const shopLogin = await makeRequest('/auth/login', 'POST', {
-      identifier: 'demo@xenobiz.local',
-      password: 'Demo@12345',
+      identifier: env.DEMO_SHOP_EMAIL,
+      password: env.SEED_DEMO_PASSWORD,
     });
 
     assert(
